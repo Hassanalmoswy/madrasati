@@ -1,0 +1,39 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signed() { return request.auth != null; }
+    function isAdmin() { return signed() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)); }
+    function me() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
+    function isT() { return signed() && me().role == 'teacher'; }
+    function isKid() { return signed() && (me().role == 'student' || me().role == 'parent'); }
+
+    match /admins/{u} { allow read: if signed() && request.auth.uid == u; }
+    match /users/{u} {
+      allow read: if isAdmin() || (signed() && request.auth.uid == u);
+      allow write: if isAdmin();
+    }
+    match /secrets/{d} { allow read, write: if isAdmin(); }
+    match /classes/{c} { allow read: if signed(); allow write: if isAdmin(); }
+    match /teachers/{t} { allow read, write: if isAdmin(); }
+    match /students/{s} {
+      allow read: if isAdmin() || (isT() && resource.data.classId == me().classId) || (isKid() && me().sid == s);
+      allow write: if isAdmin();
+    }
+    match /grades/{g} {
+      allow read: if isAdmin() || (isT() && resource.data.classId == me().classId) || (isKid() && resource.data.sid == me().sid);
+      allow create: if isAdmin() || (isT() && request.resource.data.classId == me().classId && request.resource.data.subject == me().subject);
+      allow update: if isAdmin() || (isT() && resource.data.classId == me().classId && resource.data.subject == me().subject
+                       && request.resource.data.classId == me().classId && request.resource.data.subject == me().subject);
+      allow delete: if isAdmin() || (isT() && resource.data.classId == me().classId && resource.data.subject == me().subject);
+    }
+    match /absences/{a} {
+      allow read: if isAdmin() || (isT() && resource.data.classId == me().classId) || (isKid() && resource.data.sid == me().sid);
+      allow create, update: if isAdmin() || (isT() && request.resource.data.classId == me().classId);
+      allow delete: if isAdmin() || (isT() && resource.data.classId == me().classId);
+    }
+    match /news/{n} {
+      allow read: if isAdmin() || (signed() && resource.data.classId in ['', me().classId] && (me().role != 'parent' || resource.data.parents == true));
+      allow write: if isAdmin();
+    }
+  }
+}
