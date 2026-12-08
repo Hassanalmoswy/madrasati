@@ -79,6 +79,22 @@ td input{width:76px;padding:6px 8px}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .hero{background:radial-gradient(circle at 18% 35%,rgba(120,170,230,.25),transparent 28%),linear-gradient(180deg,#1c4468 0%,#12304a 60%,#0c1717 100%);color:#e8f0ec}}
 @media (min-width:600px){.wrap{max-width:820px}.gate{padding:24px 14px}}
 @media (min-width:900px){.wrap{max-width:1040px}.gates,.stats{grid-template-columns:repeat(4,1fr)}.hero h1{font-size:46px}.hero{padding-top:56px;padding-bottom:90px}.gates{margin-top:-52px}.top{padding-inline:max(16px,calc((100% - 1040px)/2))}.login{margin-top:-52px}}
+
+.gates{gap:18px}.gate{padding:26px 14px;box-shadow:0 8px 22px rgba(20,40,60,.10)}
+.gate .ic{width:74px;height:74px;line-height:74px;margin:0 auto 12px;border-radius:50%;background:color-mix(in srgb,var(--c) 16%,transparent);font-size:36px}
+.gate b{font-size:18px}
+.tabs{flex-wrap:wrap;overflow:visible;gap:10px;padding:18px 0 4px}
+.tab{padding:10px 16px;box-shadow:0 2px 6px rgba(20,40,60,.07)}
+.card{margin-top:18px;box-shadow:0 2px 10px rgba(20,40,60,.05)}
+.row{gap:12px;align-items:flex-end}
+.lb{display:block;font-size:13px;color:var(--mut);margin:0 0 4px}
+.rep{min-width:560px}.rep th,.rep td{text-align:center;padding:9px 6px;border:1px solid var(--bd)}
+.rep td:nth-child(2),.rep th:nth-child(2){position:sticky;right:0;background:var(--card);text-align:right;min-width:120px}
+.rep tfoot td{font-weight:700;background:var(--in)}
+.ab{background:#c8453b;color:#fff;font-weight:700}.ok{color:var(--ok)}.we{background:var(--in)}
+.pt{display:none}
+@page{size:A4 landscape;margin:10mm}
+@media print{:root:root:root{--bg:#fff;--card:#fff;--tx:#000;--mut:#444;--bd:#999;--in:#f2f2f2}body{background:#fff}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}.noprint,.top,.tabs,.toast{display:none!important}.wrap{max-width:none;padding:0}.card{border:0;box-shadow:none;margin:0}.pt{display:block;text-align:center;margin-bottom:10px}.scroll{overflow:visible}.rep{min-width:0;font-size:12px}}
 </style>
 </head>
 <body>
@@ -86,7 +102,8 @@ td input{width:76px;padding:6px 8px}
 <div id="app"></div>
 <script>
 
-const today=new Date().toISOString().slice(0,10);
+const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const today=ymd(new Date());
 const uid=()=>Math.random().toString(36).slice(2,9);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 var db={classes:[],teachers:[],students:[],grades:[],absences:[],news:[]};
@@ -116,33 +133,63 @@ render()}
 function logout(){if(window.FB)window.FB.logout();wipe();S.sess=null;S.view='home';render()}
 const tabs=l=>`<div class="tabs">${l.map(([k,t])=>`<button class="tab ${S.tab===k?'on':''}" onclick="S.tab='${k}';render()">${t}</button>`).join('')}</div>`;
 function portal(){const s=S.sess,r=s.role;let t,sub,body;
-if(r==='admin'){t='الإدارة المدرسية';sub='صلاحيات كاملة';body=tabs([['dash','📊 الرئيسية'],['classes','🏫 الصفوف'],['teachers','👩‍🏫 المعلمون'],['students','🎒 الطلاب'],['grades','📝 الدرجات'],['abs','📅 الغياب'],['news','📢 الإعلانات']])+adminBody()}
+if(r==='admin'){t='الإدارة المدرسية';sub='صلاحيات كاملة';body=tabs([['dash','📊 الرئيسية'],['classes','🏫 الصفوف'],['teachers','👩‍🏫 المعلمون'],['students','🎒 الطلاب'],['grades','📝 الدرجات'],['abs','📅 تسجيل الغياب'],['attrep','🗓️ سجل الغياب'],['rep','🧾 كشف الدرجات'],['news','📢 الإعلانات']])+adminBody()}
 if(r==='teacher'){const te=db.teachers.find(x=>x.id===s.id);t=te.name;sub=te.subject+' – '+cn(te.classId);body=tabs([['grades','📝 الدرجات'],['abs','📅 الغياب'],['st','🎒 طلاب الصف']])+(S.tab==='abs'?attPanel(te.classId):S.tab==='st'?roster(te):gradesPanel(te.classId,te.subject))}
 if(r==='student'||r==='parent'){const st=db.students.find(x=>x.id===s.id);t=r==='student'?st.name:'ولي أمر '+st.name;sub=cn(st.classId);body=report(st)}
 return `<div style="--c:${G[r].c}"><div class="top"><div><h2>${esc(t)}</h2><small>${esc(sub)}</small></div><button class="btn" onclick="logout()">خروج</button></div><div class="wrap">${feed()}${body}</div></div>`}
-function adminBody(){const c=cur(),T=S.tab;if(T==='dash')return dash();if(T==='news')return newsTab();
-if(T==='classes')return `<div class="card"><h3>إنشاء صف أو شعبة</h3><div class="row"><input id="nc" placeholder="مثال: الصف الثاني – شعبة ب"><button class="btn" onclick="addClass()">إضافة</button></div></div><div class="card"><h3>الصفوف</h3>${db.classes.length?db.classes.map(x=>`<div class="item"><div><b>${esc(x.name)}</b><small>${db.students.filter(s=>s.classId===x.id).length} طالب · ${db.teachers.filter(s=>s.classId===x.id).length} معلم</small><span class="code">${x.code}</span></div><button class="btn del" onclick="delClass('${x.id}')">حذف</button></div>`).join(''):'<div class="empty">أنشئ أول صف</div>'}</div>`;
+const SUBJ=[['اللغة العربية','#e11d48'],['اللغة الإنكليزية','#2563eb'],['التربية الإسلامية','#059669'],['الرياضيات','#7c3aed'],['العلوم','#0891b2'],['الاجتماعيات','#d97706'],['التربية الفنية','#db2777'],['الرياضة','#65a30d']];
+const GRS=['الأول','الثاني','الثالث','الرابع','الخامس','السادس','السابع','الثامن','التاسع','العاشر','الحادي عشر','الثاني عشر'].map(x=>'الصف '+x),SECS=['أ','ب','ج','د','هـ','و','ز','ح'];
+const DN=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
+const scol=x=>(SUBJ.find(y=>y[0]===x)||[0,'#64748b'])[1];
+const subSel=(id,sel,on)=>`<select id="${id}" ${on?`onchange="${on}"`:''}>${SUBJ.map(x=>`<option ${x[0]===sel?'selected':''}>${x[0]}</option>`).join('')}</select>`;
+const gOf=c=>c.grade||c.name,sOf=c=>c.section||'';
+const stOf=cid=>db.students.filter(s=>s.classId===cid).sort((a,b)=>a.name.localeCompare(b.name,'ar'));
+const wk=n=>{const d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()-d.getDay()-7*n);return d};
+function clsPick(){const c=cur(),cl=db.classes.find(x=>x.id===c);if(!cl)return '';const gs=[...new Set(db.classes.map(gOf))],ss=db.classes.filter(x=>gOf(x)===gOf(cl));
+return `<div class="card noprint"><div class="row"><div><label class="lb">المرحلة</label><select onchange="pickG(this.value)">${gs.map(g=>`<option ${g===gOf(cl)?'selected':''}>${esc(g)}</option>`).join('')}</select></div><div><label class="lb">الشعبة</label><select onchange="S.cid=this.value;render()">${ss.map(x=>`<option value="${x.id}" ${x.id===c?'selected':''}>${esc(sOf(x)||'—')}</option>`).join('')}</select></div></div></div>`}
+function pickG(g){const x=db.classes.find(c=>gOf(c)===g);S.cid=x.id;render()}
+function adminBody(){const c=cur(),T=S.tab;
+if(T==='dash')return dash();if(T==='news')return newsTab();
+if(T==='classes')return `<div class="card"><h3>إنشاء صف وشعبة</h3><div class="row"><div><label class="lb">المرحلة</label><select id="cg">${GRS.map(g=>`<option>${g}</option>`).join('')}</select></div><div><label class="lb">الشعبة</label><select id="cs2">${SECS.map(g=>`<option>${g}</option>`).join('')}</select></div><button class="btn" onclick="addClass()">إضافة</button></div></div><div class="card"><h3>الصفوف</h3>${db.classes.length?db.classes.map(x=>`<div class="item"><div><b>${esc(x.name)}</b><small>${db.students.filter(s=>s.classId===x.id).length} طالب · ${db.teachers.filter(s=>s.classId===x.id).length} معلم</small><span class="code">${x.code}</span></div><button class="btn del" onclick="delClass('${x.id}')">حذف</button></div>`).join(''):'<div class="empty">أنشئ أول صف</div>'}</div>`;
 if(!db.classes.length)return empty('أنشئ صفاً أولاً من تبويب الصفوف');
-if(T==='teachers')return `<div class="card"><h3>إضافة معلم وتوليد رمزه</h3><div class="row"><input id="tn" placeholder="اسم المعلم"><input id="ts" list="subs" placeholder="المادة">${clsSel('tc',c)}<button class="btn" onclick="addTeacher()">توليد الرمز</button></div></div><div class="card"><h3>المعلمون</h3>${db.teachers.length?db.teachers.map(x=>`<div class="item"><div><b>${esc(x.name)}</b> · ${esc(x.subject)}<small>${esc(cn(x.classId))}</small><span class="code">${x.code}</span></div><button class="btn del" onclick="delTeacher('${x.id}')">حذف</button></div>`).join(''):'<div class="empty">لا يوجد معلمون</div>'}</div>`;
-if(T==='students'){const l=db.students.filter(s=>s.classId===c);return `<div class="card"><h3>إضافة طالب وتوليد رموزه</h3><div class="row">${clsSel('sc',c,'setCls')}<input id="sn" placeholder="اسم الطالب"><button class="btn" onclick="addStudent()">إضافة</button></div></div><div class="card"><h3>طلاب الصف</h3>${l.length?l.map(x=>`<div class="item"><div><b>${esc(x.name)}</b><small>رمز الطالب <span class="code">${x.code}</span> رمز ولي الأمر <span class="code">${x.pcode}</span></small></div><button class="btn del" onclick="delStudent('${x.id}')">حذف</button></div>`).join(''):'<div class="empty">لا يوجد طلاب في هذا الصف</div>'}</div>`}
-return `<div class="card">${clsSel('cs',c,'setCls')}</div>`+(T==='grades'?gradesPanel(c,null):attPanel(c))}
-function gradesPanel(cid,lock){const st=db.students.filter(s=>s.classId===cid);if(!st.length)return empty('لا يوجد طلاب في هذا الصف بعد');
+if(T==='teachers')return `<div class="card"><h3>إضافة معلم وتوليد رمزه</h3><div class="row"><div><label class="lb">اسم المعلم</label><input id="tn" placeholder="الاسم"></div><div><label class="lb">المادة</label>${subSel('ts')}</div><div><label class="lb">الصف والشعبة</label>${clsSel('tc',c)}</div><button class="btn" onclick="addTeacher()">توليد الرمز</button></div></div><div class="card"><h3>المعلمون</h3>${db.teachers.length?db.teachers.map(x=>`<div class="item"><div><b>${esc(x.name)}</b> · <span style="color:${scol(x.subject)};font-weight:700">${esc(x.subject)}</span><small>${esc(cn(x.classId))}</small><span class="code">${x.code}</span></div><button class="btn del" onclick="delTeacher('${x.id}')">حذف</button></div>`).join(''):'<div class="empty">لا يوجد معلمون</div>'}</div>`;
+if(T==='students'){const l=stOf(c);return clsPick()+`<div class="card"><h3>إضافة طالب وتوليد رموزه</h3><div class="row"><div><label class="lb">اسم الطالب</label><input id="sn" placeholder="الاسم الكامل"></div><button class="btn" onclick="addStudent()">إضافة</button></div></div><div class="card"><h3>طلاب الصف (${l.length})</h3>${l.length?l.map((x,i)=>`<div class="item"><div><b>${i+1}. ${esc(x.name)}</b><small>رمز الطالب <span class="code">${x.code}</span> رمز ولي الأمر <span class="code">${x.pcode}</span></small></div><button class="btn del" onclick="delStudent('${x.id}')">حذف</button></div>`).join(''):'<div class="empty">لا يوجد طلاب في هذا الصف</div>'}</div>`}
+if(T==='grades')return clsPick()+gradesPanel(c,null);
+if(T==='abs')return clsPick()+attPanel(c);
+if(T==='attrep')return clsPick()+attTable(c);
+return repPanel()}
+function gradesPanel(cid,lock){const st=stOf(cid);if(!st.length)return empty('لا يوجد طلاب في هذا الصف بعد');
 const ids=st.map(s=>s.id),gs=db.grades.filter(g=>ids.includes(g.sid)&&(!lock||g.subject===lock));
-return `<div class="card"><h3>إضافة أو تعديل درجة</h3><div class="row"><select id="gs">${st.map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join('')}</select><input id="gj" list="subs" placeholder="المادة" ${lock?`value="${esc(lock)}" readonly`:''}><input id="gv" type="number" min="0" max="100" placeholder="من 100"><button class="btn" onclick="addGrade()">حفظ</button></div><div class="err" id="ge"></div></div><div class="card"><h3>سجل الدرجات</h3>${gs.length?`<div class="scroll"><table><tr><th>الطالب</th><th>المادة</th><th>الدرجة</th><th></th></tr>${gs.map(g=>`<tr><td>${esc(sn(g.sid))}</td><td>${esc(g.subject)}</td><td><input type="number" min="0" max="100" value="${g.score}" onchange="setGrade('${g.id}',this.value)"></td><td><button class="btn del" onclick="delGrade('${g.id}')">حذف</button></td></tr>`).join('')}</table></div>`:'<div class="empty">لا توجد درجات بعد</div>'}</div>`}
-function attPanel(cid){const st=db.students.filter(s=>s.classId===cid);if(!st.length)return empty('لا يوجد طلاب في هذا الصف بعد');
+if(!st.find(s=>s.id===S.gsid))S.gsid=st[0].id;
+return `<div class="card"><h3>إضافة أو تعديل درجة</h3><div class="row"><div><label class="lb">الطالب</label><select id="gs" onchange="S.gsid=this.value">${st.map((s,i)=>`<option value="${s.id}" ${s.id===S.gsid?'selected':''}>${i+1}. ${esc(s.name)}</option>`).join('')}</select></div><div><label class="lb">المادة</label>${lock?`<input id="gj" value="${esc(lock)}" readonly>`:subSel('gj',S.gsub,'S.gsub=this.value')}</div><div><label class="lb">الدرجة من 100</label><input id="gv" type="number" min="0" max="100" inputmode="decimal" onkeydown="if(event.key===\'Enter\')addGrade()"></div><button class="btn" onclick="addGrade()">حفظ</button></div><div class="err" id="ge"></div></div><div class="card"><h3>سجل الدرجات</h3>${gs.length?`<div class="scroll"><table><tr><th>الطالب</th><th>المادة</th><th>الدرجة</th><th></th></tr>${gs.map(g=>`<tr><td>${esc(sn(g.sid))}</td><td style="color:${scol(g.subject)};font-weight:700">${esc(g.subject)}</td><td><input type="number" min="0" max="100" value="${g.score}" onchange="setGrade('${g.id}',this.value)"></td><td><button class="btn del" onclick="delGrade('${g.id}')">حذف</button></td></tr>`).join('')}</table></div>`:'<div class="empty">لا توجد درجات بعد</div>'}</div>`}
+function ptitle(t){const c=db.classes.find(x=>x.id===cur());return `<div class="pt"><h2>${t}</h2><div>${esc(c?c.name:'')} · ${new Date().toLocaleDateString('ar')}</div></div>`}
+function repPanel(){if(!db.classes.length)return empty('أنشئ صفاً أولاً');const c=cur(),subs=S.rs?SUBJ.filter(x=>x[0]===S.rs):SUBJ,st=stOf(c);
+const avg=a=>a.length?Math.round(a.reduce((x,y)=>x+y,0)/a.length*10)/10:'—';
+const rows=st.map((s,i)=>{const sc=[];const tds=subs.map(x=>{const g=db.grades.find(y=>y.sid===s.id&&y.subject===x[0]);if(g)sc.push(g.score);return `<td style="background:color-mix(in srgb,${x[1]} 14%,transparent);font-weight:${g?700:400};color:${g&&g.score<50?'var(--bad)':'inherit'}">${g?g.score:'—'}</td>`}).join('');return `<tr><td>${i+1}</td><td>${esc(s.name)}</td>${tds}<td><b>${avg(sc)}</b></td></tr>`}).join('');
+const foot=subs.map(x=>avg(st.map(s=>(db.grades.find(y=>y.sid===s.id&&y.subject===x[0])||{}).score).filter(v=>v!==undefined))).map(v=>`<td>${v}</td>`).join('');
+return clsPick()+`<div class="card noprint"><div class="row"><div><label class="lb">المادة</label><select onchange="S.rs=this.value;render()"><option value="">كل المواد</option>${SUBJ.map(x=>`<option ${x[0]===S.rs?'selected':''}>${x[0]}</option>`).join('')}</select></div><button class="btn" onclick="window.print()">🖨️ طباعة الكشف</button></div></div><div class="card">${ptitle('كشف درجات الطلاب'+(S.rs?' – '+S.rs:''))}<div class="scroll">${st.length?`<table class="rep"><thead><tr><th>#</th><th>اسم الطالب</th>${subs.map(x=>`<th style="background:${x[1]};color:#fff">${x[0]}</th>`).join('')}<th>المعدل</th></tr></thead><tbody>${rows}</tbody><tfoot><tr><td></td><td>معدل الصف</td>${foot}<td></td></tr></tfoot></table>`:'<div class="empty">لا يوجد طلاب في هذا الصف</div>'}</div></div>`}
+function attTable(cid){const st=stOf(cid);if(!st.length)return empty('لا يوجد طلاب في هذا الصف بعد');
+const P=S.ap||'w0',A=new Set(db.absences.map(a=>a.sid+'|'+a.date)),td=ymd(new Date()),cols=[];
+if(P==='w0'||P==='w1'){const s=wk(P==='w0'?0:1);for(let i=0;i<7;i++){const d=new Date(s);d.setDate(s.getDate()+i);cols.push({h:DN[i]+'<br><small>'+d.getDate()+'/'+(d.getMonth()+1)+'</small>',days:[ymd(d)],we:i>=5,one:1})}}
+else{const n=P==='m1'?5:9;for(let k=n-1;k>=0;k--){const s=wk(k),days=[];for(let i=0;i<7;i++){const d=new Date(s);d.setDate(s.getDate()+i);days.push(ymd(d))}cols.push({h:'أسبوع<br><small>'+s.getDate()+'/'+(s.getMonth()+1)+'</small>',days})}}
+const cnt=(s,c)=>c.days.filter(d=>A.has(s.id+'|'+d)).length;
+const rows=st.map((s,i)=>{let tot=0;const t=cols.map(c=>{const n=cnt(s,c);tot+=n;if(c.one)return n?'<td class="ab">غائب</td>':c.days[0]>td?`<td class="${c.we?'we':''}"></td>`:`<td class="${c.we?'we':''} ok">✓</td>`;return n?`<td class="ab">${n}</td>`:'<td class="ok">·</td>'}).join('');return `<tr><td>${i+1}</td><td>${esc(s.name)}</td>${t}<td><b>${tot}</b></td></tr>`}).join('');
+const foot=cols.map(c=>`<td>${st.reduce((a,s)=>a+cnt(s,c),0)}</td>`).join('');
+return `<div class="card noprint"><div class="row"><div><label class="lb">الفترة</label><select onchange="S.ap=this.value;render()">${[['w0','هذا الأسبوع'],['w1','الأسبوع الماضي'],['m1','آخر شهر'],['m2','آخر شهرين']].map(x=>`<option value="${x[0]}" ${x[0]===P?'selected':''}>${x[1]}</option>`).join('')}</select></div><button class="btn" onclick="window.print()">🖨️ طباعة</button></div></div><div class="card">${ptitle('سجل الحضور والغياب')}<div class="scroll"><table class="rep"><thead><tr><th>#</th><th>اسم الطالب</th>${cols.map(c=>`<th class="${c.we?'we':''}">${c.h}</th>`).join('')}<th>مجموع الغياب</th></tr></thead><tbody>${rows}</tbody><tfoot><tr><td></td><td>الإجمالي</td>${foot}<td>${st.reduce((a,s)=>a+cols.reduce((b,c)=>b+cnt(s,c),0),0)}</td></tr></tfoot></table></div></div>`}
+function attPanel(cid){const st=stOf(cid);if(!st.length)return empty('لا يوجد طلاب في هذا الصف بعد');
 return `<div class="card"><h3>تسجيل الغياب</h3><input type="date" value="${S.date}" onchange="S.date=this.value;render()"><div style="height:8px"></div>${st.map(s=>{const a=db.absences.some(x=>x.sid===s.id&&x.date===S.date);const n=db.absences.filter(x=>x.sid===s.id).length;return `<div class="item"><div><b>${esc(s.name)}</b><small>مجموع الغياب: ${n} يوم</small></div><button class="abs ${a?'on':''}" onclick="toggleAbs('${s.id}')">${a?'غائب':'حاضر'}</button></div>`}).join('')}</div>`}
 function report(s){const gs=db.grades.filter(g=>g.sid===s.id),ab=db.absences.filter(a=>a.sid===s.id).map(a=>a.date).sort().reverse();
 const avg=gs.length?Math.round(gs.reduce((a,g)=>a+g.score,0)/gs.length*10)/10:'—';
 return `<div class="card"><div class="avg"><div><b>${avg}</b>المعدل</div><div><b>${gs.length}</b>المواد</div><div><b>${ab.length}</b>أيام الغياب</div></div></div><div class="card"><h3>الدرجات في كل المواد</h3>${gs.length?gs.map(g=>`<div class="sub"><div class="l"><span>${esc(g.subject)}</span><span>${g.score} / 100</span></div><div class="bar"><i style="width:${g.score}%;background:${col(g.score)}"></i></div></div>`).join(''):'<div class="empty">لم تُرصد درجات بعد</div>'}</div><div class="card"><h3>سجل الغياب</h3>${ab.length?ab.map(d=>`<div class="item"><span>${d}</span><span style="color:var(--bad)">غائب</span></div>`).join(''):'<div class="empty">لا توجد غيابات، أحسنت</div>'}</div>`}
-function addClass(){const n=v('nc');if(!n)return;db.classes.push({id:uid(),name:n,code:gen('C')});save();render()}
+function addClass(){const g=v('cg'),sc=v('cs2');if(db.classes.some(x=>gOf(x)===g&&sOf(x)===sc)){window.toast('هذا الصف والشعبة موجودان مسبقاً');return}const n={id:uid(),name:g+' – شعبة '+sc,grade:g,section:sc,code:gen('C')};db.classes.push(n);S.cid=n.id;save();render()}
 function delClass(id,y){if(!y)return ask('سيُحذف الصف مع كل طلابه ودرجاتهم وغياباتهم. هل أنت متأكد؟',()=>delClass(id,1));const ss=db.students.filter(s=>s.classId===id).map(s=>s.id);db.classes=db.classes.filter(c=>c.id!==id);db.teachers=db.teachers.filter(t=>t.classId!==id);db.students=db.students.filter(s=>s.classId!==id);db.grades=db.grades.filter(g=>!ss.includes(g.sid));db.absences=db.absences.filter(a=>!ss.includes(a.sid));save();render()}
 function addTeacher(){const n=v('tn'),s=v('ts'),c=v('tc');if(!n||!s||!c)return;db.teachers.push({id:uid(),name:n,subject:s,classId:c,code:gen('T')});save();render()}
 function delTeacher(id,y){if(!y)return ask('سيُحذف المعلم ويتوقف رمزه عن العمل. هل أنت متأكد؟',()=>delTeacher(id,1));db.teachers=db.teachers.filter(t=>t.id!==id);save();render()}
 function addStudent(){const n=v('sn');if(!n)return;db.students.push({id:uid(),name:n,classId:cur(),code:gen('S'),pcode:gen('P')});save();render()}
 function delStudent(id,y){if(!y)return ask('سيُحذف الطالب مع درجاته وغياباته ويتوقف رمزه ورمز ولي أمره. هل أنت متأكد؟',()=>delStudent(id,1));db.students=db.students.filter(s=>s.id!==id);db.grades=db.grades.filter(g=>g.sid!==id);db.absences=db.absences.filter(a=>a.sid!==id);save();render()}
 function setCls(x){S.cid=x;render()}
-function addGrade(){const sid=v('gs'),j=v('gj'),n=Number(v('gv'));if(!sid||!j||v('gv')===''||n<0||n>100){$('ge').textContent='أدخل المادة ودرجة بين 0 و100';return}
-const o=db.grades.find(g=>g.sid===sid&&g.subject===j);if(o)o.score=n;else db.grades.push({id:uid(),sid,subject:j,score:n});save();render()}
+function addGrade(){const sid=v('gs'),j=v('gj'),n=Number(v('gv'));if(!sid||!j||v('gv')===''||n<0||n>100){$('ge').textContent='أدخل درجة بين 0 و100';return}
+S.gsid=sid;S.gsub=j;const o=db.grades.find(g=>g.sid===sid&&g.subject===j);if(o)o.score=n;else db.grades.push({id:uid(),sid,subject:j,score:n});save();render();setTimeout(()=>{const e=$('gv');if(e)e.focus()},50)}
 function setGrade(id,x){const g=db.grades.find(g=>g.id===id);g.score=Math.max(0,Math.min(100,Number(x)||0));save();render()}
 function delGrade(id,y){if(!y)return ask('هل تريد حذف هذه الدرجة؟',()=>delGrade(id,1));db.grades=db.grades.filter(g=>g.id!==id);save();render()}
 function toggleAbs(sid){const i=db.absences.findIndex(a=>a.sid===sid&&a.date===S.date);if(i>=0)db.absences.splice(i,1);else db.absences.push({sid,date:S.date});save();render()}
@@ -175,7 +222,7 @@ const app=initializeApp(cfg),auth=getAuth(app),fs=getFirestore(app),auth2=getAut
 const em=c=>c.toLowerCase()+'@school-app.com',ids=q=>q.docs.map(d=>({id:d.id,...d.data()}));
 let snap={},me=null,chain=Promise.resolve();
 function build(){const m={};
-db.classes.forEach(c=>m['classes/'+c.id]={name:c.name,code:c.code});
+db.classes.forEach(c=>m['classes/'+c.id]={name:c.name,code:c.code,grade:c.grade||'',section:c.section||''});
 db.teachers.forEach(t=>{m['teachers/'+t.id]={name:t.name,subject:t.subject,classId:t.classId};m['secrets/t_'+t.id]={code:t.code,uid:t.uid||''}});
 db.students.forEach(s=>{m['students/'+s.id]={name:s.name,classId:s.classId};m['secrets/s_'+s.id]={code:s.code,pcode:s.pcode,uidS:s.uidS||'',uidP:s.uidP||''}});
 const cl=id=>{const s=db.students.find(x=>x.id===id);return s?s.classId:''};
@@ -188,9 +235,9 @@ const byDate=(a,b)=>b.date.localeCompare(a.date);
 async function loadAll(){const g=async c=>ids(await getDocs(collection(fs,c)));
 const [cl,te,st,gr,ab,nw,se]=await Promise.all(['classes','teachers','students','grades','absences','news','secrets'].map(g));
 const sec=Object.fromEntries(se.map(x=>[x.id,x]));
-db.classes=cl.map(x=>({id:x.id,name:x.name,code:x.code||''}));
+db.classes=cl.map(x=>({id:x.id,name:x.name,code:x.code||'',grade:x.grade||'',section:x.section||''}));
 db.teachers=te.map(x=>{const s=sec['t_'+x.id]||{};return{id:x.id,name:x.name,subject:x.subject,classId:x.classId,code:s.code||'',uid:s.uid||''}});
-db.students=st.map(x=>stu(x,sec['s_'+x.id]));db.grades=gr.map(grd);db.absences=ab.map(abs);db.news=nw.map(nws).sort(byDate);snap=build()}
+db.students=st.map(x=>stu(x,sec['s_'+x.id])).sort((a,b)=>a.name.localeCompare(b.name,'ar'));db.grades=gr.map(grd);db.absences=ab.map(abs);db.news=nw.map(nws).sort(byDate);snap=build()}
 async function loadFor(m){const cid=m.classId,Q=(c,...w)=>getDocs(query(collection(fs,c),...w)).then(ids);
 const c=await getDoc(doc(fs,'classes',cid));db.classes=c.exists()?[{id:cid,name:c.data().name,code:''}]:[];
 if(m.role==='teacher'){const [st,gr,ab]=await Promise.all([Q('students',where('classId','==',cid)),Q('grades',where('classId','==',cid)),Q('absences',where('classId','==',cid))]);
